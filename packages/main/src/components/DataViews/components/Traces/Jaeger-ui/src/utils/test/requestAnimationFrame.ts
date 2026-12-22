@@ -23,7 +23,7 @@ export function cancelAnimationFrame(id:any) {
 }
 
 export function polyfill(target:any, msElapse:any = DEFAULT_ELAPSE) {
-  const _target:any = target || global;
+  const _target:any = target || globalThis;
   if (!_target.requestAnimationFrame) {
     if (msElapse === DEFAULT_ELAPSE) {
       _target.requestAnimationFrame = requestAnimationFrame;
