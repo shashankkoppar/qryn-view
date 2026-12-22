@@ -1,17 +1,55 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
-
+# Dependency updates, grouped so they arrive as one PR per run instead of
+# one PR per package. Major updates come in their own group, since they're
+# the ones that need a closer look.
 version: 2
 updates:
-  - package-ecosystem: "npm" # See documentation for possible values
-    directory: "/" # Location of package manifests
+  - package-ecosystem: npm
+    directory: /
     schedule:
-      interval: "daily"
-    commit-message: 
-      prefix: "chore"
-    open-pull-requests-limit: 10
-    labels: 
-      - "dependencies"
+      interval: weekly
+    commit-message:
+      prefix: chore
+    labels: [dependencies]
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+      major:
+        update-types: [major]
+    ignore:
+      # @mui/icons-material must match @mui/material; moving to MUI 9 is a
+      # migration of its own, not a routine bump.
+      - dependency-name: "@mui/*"
+        update-types: ["version-update:semver-major"]
+      # slate 0.148 drops typed text in the query editor now and then (about 1
+      # in 3 runs of a select-all, delete, type test); 0.124 never did. Stay on
+      # 0.124 until that is fixed upstream or worked around here.
+      - dependency-name: "slate*"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
+  - package-ecosystem: gomod
+    directory: /links
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    labels: [dependencies]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    labels: [dependencies]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+    labels: [dependencies]
+    groups:
+      actions:
+        patterns: ["*"]
