@@ -4,6 +4,7 @@ import stateFromQueryParams from "../helpers/stateFromQueryParams";
 import localService from "../services/localService";
 import addMinutes from "date-fns/addMinutes";
 import localUrl from "../services/localUrl";
+import { getSavedTheme } from "../theme/preference";
 import {
     defaultDataSources,
     defaultDatasourcesFieldTypes,
@@ -177,7 +178,7 @@ export default function initialState() {
                 hasStats: false,
                 statsData: {},
                 browserOpen: false,
-                isLogsVolume: false,
+                isLogsVolume: true, // histogram on by default, like Kibana
                 expr: "",
                 labels: [], // name: selected:
                 values: [], // label name selected
@@ -209,7 +210,7 @@ export default function initialState() {
                 isShowTs: true,
                 isBuilder: false,
                 browserOpen: false,
-                isLogsVolume: false,
+                isLogsVolume: true, // histogram on by default, like Kibana
                 expr: "",
                 labels: [], // name: selected:
                 values: [], // label name selected
@@ -238,8 +239,10 @@ export default function initialState() {
         notifications: [],
         tableData: {},
         isTableView: false,
-        autoTheme: urlState.autoTheme || true,
-        theme: urlState.theme || "light",
+        // a saved preference wins; upstream's `urlState.autoTheme || true`
+        // made auto theme impossible to switch off.
+        autoTheme: getSavedTheme()?.auto ?? (typeof urlState.autoTheme === "boolean" ? urlState.autoTheme : true),
+        theme: getSavedTheme()?.theme || urlState.theme || "light",
         isEmptyView: false,
         isSplit: false,
         showDataSourceSetting: true,

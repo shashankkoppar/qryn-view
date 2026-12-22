@@ -3,36 +3,30 @@ import { type QrynTheme, type QrynColors } from "./types";
 import { createTheme } from "@mui/material";
 const defaultTheme = createTheme();
 
+// Kibana (EUI Amsterdam) light palette
 export const light: QrynColors = {
-    background: colors.white.w100, //       hsl(0, 0%, 10%) background background background
-    shadow: colors.white.w200, //           hsl(0, 0%, 16%) shadow shadow shadow shadow inputlabelbg
-    // items background
-    activeBg: colors.white.w100, //         hsl(0, 0%, 4%) activeBg activeBg
-
-    lightActiveBg: colors.white.w200, //    hsl(0, 0%, 8%) lightActiveBg
-    // text
-    contrast: colors.darkgrey.dg100, //    hsl(0, 0%, 76%) contrast
-    lightContrast: colors.lightgrey.lg700, //hsl(0, 0%, 44%) lightContrast
-    hardContrast: colors.black.b300, //     hsl(0, 0%, 92%) hardContrast
-    maxContrast: colors.white.w200, //      hsl(0, 0%, 96%) maxContrast
-    // text
-    accent: colors.orange.or100, //         hsl(39, 100%, 50%) accent
-    // input bg, negative space
-    deep: colors.white.w300, //              hsl(0, 0%, 7%) deep
-    ultraDeep: "#fff", //          #111111 ultraDeep
-    // primary (colored)
-    primary: colors.turquoise.tq200, //     hsl(180, 62%, 28%) primary primary
-    primaryLight: colors.turquoise.tq300, //hsl(180, 62%, 44%) primaryLight
-    primaryAccent: colors.turquoise.tq1, // hsl(181, 98%, 21%) primaryAccent
-    // neutral colors (button default colors)
-    neutral: colors.white.w200, //      hsl(0, 0%, 28%) neutral
-    lightNeutral: colors.white.w700, //  hsla(0, 0%, 48%, 0.333) lightNeutral
-    accentNeutral: colors.lightgrey.lg100, //hsl(0, 0%, 36%) accentNeutral
-    contrastNeutral: colors.lightgrey.lg400, //hsl(0, 0%, 68%) alphaNeutral,
-    alphaNeutral: colors.lightgrey.lg400, //      hsla(0, 0%, 7%, 0.404) alphaNeutral
-    alphaPlusNeutral: colors.darkgrey.dg60, //hsla(0, 0%, 48%, 0.5) alphaPlusNeutral
-    secondaryNeutral: "hsl(158, 64%, 85%, 86%)", //'hsl(158, 64%, 85%, 86%)'  buttonSecondaryBg
-    bgNeutral: colors.darkgrey.dg40, //      #6c6b6b38 bgNeutral
+    background: "#FFFFFF",
+    shadow: "#F1F4FA",
+    activeBg: "#F1F4FA",
+    lightActiveBg: "#F7F8FC",
+    contrast: "#69707D",
+    lightContrast: "#98A2B3",
+    hardContrast: "#343741",
+    maxContrast: "#FFFFFF",
+    accent: "#F04E98",
+    deep: "#FBFCFD",
+    ultraDeep: "#FFFFFF",
+    primary: "#0077CC",
+    primaryLight: "#1D8FE0",
+    primaryAccent: "#006BB8",
+    neutral: "#E9EDF3",
+    lightNeutral: "#D3DAE6",
+    accentNeutral: "#C5CEDB",
+    contrastNeutral: "#98A2B3",
+    alphaNeutral: "rgba(105,112,125,0.2)",
+    alphaPlusNeutral: "rgba(105,112,125,0.35)",
+    secondaryNeutral: "#CCE4F5",
+    bgNeutral: "rgba(211,218,230,0.4)",
 };
 
 export const lightTheme: QrynTheme = {

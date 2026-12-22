@@ -16,6 +16,8 @@ export interface IRowProps {
     isSplit: boolean;
     dataSourceData?: any;
     dataSourceId: string;
+    columns?: string[];
+    onToggleColumn?: (field: string) => void;
 }
 
 

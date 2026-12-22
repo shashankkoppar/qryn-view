@@ -12,6 +12,7 @@ import { setRightPanel } from "@ui/store/actions/setRightPanel";
 import useTheme from "@ui/theme/useTheme";
 import PluginRenderer from "@ui/plugins/PluginsRenderer";
 import CustomSwitch from "@ui/qrynui/CustomSwitch/CustomSwitch";
+import { requestRun } from "@ui/main/components/LabelBrowser/components/QueryBar/filterExpr";
 
 const QueryTypeCont = styled.div`
     display: flex;
@@ -36,6 +37,13 @@ export const SWITCH_OPTIONS = [
 export const DIRECTION_SWITCH_OPTIONS = [
     { value: "forward", label: "Forward" },
     { value: "backwards", label: "Backwards" },
+];
+
+// for logs the direction is the sort order; newest first (backwards) is
+// the default, as in Kibana.
+const LOGS_SORT_OPTIONS = [
+    { value: "backwards", label: "Newest first" },
+    { value: "forward", label: "Oldest first" },
 ];
 
 // Bar with switches:
@@ -78,8 +86,9 @@ export default function QueryTypeBar(props: any) {
     );
     const [isShowStatsSet, setIsShowStatsSet] = useState(isShowStats || false);
     const [queryTypeSwitch, setQueryTypeSwitch] = useState(queryType);
+    // no direction means newest first (what the query does), not "forward"
     const [directionSwitch, setDirectionSwitch] = useState(
-        direction || "forward"
+        direction || "backwards"
     );
 
     useEffect(() => {
@@ -141,6 +150,8 @@ export default function QueryTypeBar(props: any) {
         });
         dispatch(panelAction(name, panel));
         setDirectionSwitch(e);
+        // run again in the new order (after the store update re-renders)
+        if (dataSourceType === "logs") setTimeout(() => requestRun(id), 0);
     }
 
     function handleTableViewSwitch() {
@@ -207,15 +218,20 @@ export default function QueryTypeBar(props: any) {
             <QueryTypeCont>
                 <PluginRenderer section={"Query Options"} localProps={props} />
 
+                {/* no Query Type for logs: log lines are always a range query
+                    (Instant only means something for metric queries). Shown if a
+                    saved panel is on Instant, so it can be switched back. */}
+                {(dataSourceType !== "logs" || (queryTypeSwitch || "range") !== "range") && (
+                    <QueryTypeSwitch
+                        label={"Query Type"}
+                        options={SWITCH_OPTIONS}
+                        onChange={onSwitchChange}
+                        defaultActive={queryTypeSwitch}
+                    />
+                )}
                 <QueryTypeSwitch
-                    label={"Query Type"}
-                    options={SWITCH_OPTIONS}
-                    onChange={onSwitchChange}
-                    defaultActive={queryTypeSwitch}
-                />
-                <QueryTypeSwitch
-                    label={"Direction"}
-                    options={DIRECTION_SWITCH_OPTIONS}
+                    label={dataSourceType === "logs" ? "Sort" : "Direction"}
+                    options={dataSourceType === "logs" ? LOGS_SORT_OPTIONS : DIRECTION_SWITCH_OPTIONS}
                     onChange={onDirectionSwitchChange}
                     defaultActive={directionSwitch}
                 />
@@ -240,13 +256,16 @@ export default function QueryTypeBar(props: any) {
                                 onChange={handleShowTsSwitch}
                             />
                         </InputGroup>
-                        <InputGroup>
-                            <SettingLabel>Query Builder</SettingLabel>
-                            <CustomSwitch
-                                defaultActive={isBuilderSet}
-                                onChange={handleBuilderSwitch}
-                            />
-                        </InputGroup>
+                        {/* no Query Builder for logs (Filters / + Add filter do that) */}
+                        {(dataSourceType !== "logs" || isBuilderSet) && (
+                            <InputGroup>
+                                <SettingLabel>Query Builder</SettingLabel>
+                                <CustomSwitch
+                                    defaultActive={isBuilderSet}
+                                    onChange={handleBuilderSwitch}
+                                />
+                            </InputGroup>
+                        )}
                         <InputGroup>
                             <SettingLabel>Logs Volume</SettingLabel>
                             <CustomSwitch

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "react-router-dom";
 import DOMPurify from "isomorphic-dompurify";
+import { getSavedTheme } from "../theme/preference";
 import {
     setIsSubmit,
     setQueryTime,
@@ -126,6 +127,8 @@ export function UpdateStateFromQueryParams() {
                 dispatch(setUrlLocation(hash));
 
                 Object.keys(startParams).forEach((param) => {
+                    // theme is a per-user preference; don't let the URL override a saved one
+                    if ((param === "theme" || param === "autoTheme") && getSavedTheme()) return;
                     if (
                         (STRING_VALUES.includes(param) ||
                             READ_ONLY_STRING_VALUES.includes(param)) &&
@@ -283,7 +286,10 @@ export function UpdateStateFromQueryParams() {
                 }
             });
 
-            (window as any).location.hash =  `/search/#${paramsFromHash}`;
+            // replace, don't push: every state change used to add a history
+            // entry the app never reads back, so Back did nothing visible. Keep the
+            // entry's state (histogram zoom markers, Charts/zoomHistory.ts).
+            window.history.replaceState(window.history.state, "", `#/search/#${paramsFromHash}`);
         }
     }, [STORE_KEYS]);
 }

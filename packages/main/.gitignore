@@ -1,5 +1,6 @@
-# Logs
-logs
+# Logs (only the top-level folder: on case-insensitive disks plain `logs`
+# also hid src/components/DataViews/components/Logs/)
+/logs
 *.log
 npm-debug.log*
 yarn-debug.log*

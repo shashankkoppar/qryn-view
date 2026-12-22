@@ -13,6 +13,7 @@ import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import { useEffect, useMemo, useState } from "react";
 import { QueryId } from "./QueryId";
 import { DataSourceSelect } from "./DataSourceSelect/DataSourceSelect";
+import AutoRefresh from "./AutoRefresh";
 import SplitViewButton from "../StatusBar/components/SplitViewButton";
 import { DateRangePicker } from "../StatusBar/components/daterangepicker";
 import { Tooltip } from "@mui/material";
@@ -58,7 +59,9 @@ export function QueryItemContainer(props: any) {
     const dataSources = useSelector((store: any) => store.dataSources);
     const isTabletOrMobile = useMediaQuery({ query: "(max-width: 1013px)" });
     const [extValue, setExtValue] = useState(props.data.dataSourceId);
-    const [queryTimeLabel, setQueryTimeLabel] = useState <string> (label !== "" ? label : "Last 5 minutes" )
+    // a shared link's panel (fixedRange) keeps its exact time range; without
+    // this the picker turns the empty label into "Last 5 minutes" and the range slides to now
+    const [queryTimeLabel, setQueryTimeLabel] = useState <string> (label !== "" || props.data.fixedRange ? label : "Last 5 minutes" )
 
     const dataSourceOptions = useMemo(() => {
         if (dataSources.length > 0) {
@@ -79,8 +82,11 @@ export function QueryItemContainer(props: any) {
     useEffect(()=>{
         if(label !== "") {
             setQueryTimeLabel(label)
+        } else if (props.data.fixedRange) {
+            // an exact range (shared link, histogram zoom) shows its dates
+            setQueryTimeLabel("")
         }
-    },[label])
+    },[label, props.data.fixedRange, props.data.start, props.data.stop])
 
     useEffect(() => {
         if (props?.data?.dataSourceId) {
@@ -293,7 +299,8 @@ export function QueryItemContainer(props: any) {
                                 section={"Query Toolbar"}
                                 localProps={props}
                             />
-                            {!isTabletOrMobile && (
+                            {/* no Split for logs (kept to close one that's open) */}
+                            {!isTabletOrMobile && (isSplit || props?.data?.dataSourceType !== "logs") && (
                                 <SplitViewButton
                                     type="split"
                                     isSplit={isSplit}
@@ -312,14 +319,19 @@ export function QueryItemContainer(props: any) {
                                 pickerOpen={pickerOpen}
                             />
 
-                            <Tooltip title={"Sync Time Ranges"}>
-                                <button className="sync-btn">
-                                    <SyncIcon
-                                        style={iconButtonStyle}
-                                        onClick={onSyncTimeRanges}
-                                    />
-                                </button>
-                            </Tooltip>
+                            {/* refresh / auto-refresh instead of upstream's "Sync Time Ranges" (Split only) */}
+                            {props?.data?.dataSourceType === "logs" ? (
+                                <AutoRefresh panel={props.name} id={props.data.id} />
+                            ) : (
+                                <Tooltip title={"Sync Time Ranges"}>
+                                    <button className="sync-btn">
+                                        <SyncIcon
+                                            style={iconButtonStyle}
+                                            onClick={onSyncTimeRanges}
+                                        />
+                                    </button>
+                                </Tooltip>
+                            )}
 
                             <DataSourceSelect
                                 extValue={extValue}

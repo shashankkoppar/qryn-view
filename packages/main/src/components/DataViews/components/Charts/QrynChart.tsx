@@ -22,6 +22,8 @@ import {
     setTimeRangeLabel,
 } from "@ui/store/actions";
 import getData from "@ui/store/actions/getData";
+import { chartRangeMs } from "./chartRange";
+import { onZoomChange, resetZoom, zoomDepth, zoomOut, zoomTo } from "./zoomHistory";
 
 import {
     getTypeFromLocal,
@@ -30,8 +32,8 @@ import {
     setTypeToLocal,
     formatDateRange,
     getNewData,
-    getBarWidth,
     getTimeSpan,
+    volumeBarWidth,
 } from "./helpers";
 import UseTooltip from "./UseTooltip";
 import { useChartOptions, useMatrixData } from "./hooks";
@@ -76,6 +78,12 @@ export default function QrynChart(props: QrynChartProps) {
     } = actualQuery;
 
     const chartRef = useRef(null);
+    // zoom depth of this panel, for the Zoom out / Reset buttons
+    const [zoomLevel, setZoomLevel] = useState(() => zoomDepth(id));
+    useEffect(() => {
+        const off = onZoomChange(() => setZoomLevel(zoomDepth(id)));
+        return () => { off(); };
+    }, [id]);
 
     const theme = useTheme();
 
@@ -115,17 +123,18 @@ export default function QrynChart(props: QrynChartProps) {
 
     const [chartType, setChartType] = useState(getInitialChartType);
 
-    function plotChartData(data: any, type: any, element: any) {
-        let barWidth = 0;
-        if (isLogsVolume && type === "stream") {
-            barWidth = getBarWidth(getTimeSpan(data), tWidth);
-        }
+    function plotChartData(data: any, chartType: any, element: any) {
+        // `type` here used to be the chart type ("bar"), which hid the query
+        // type ("stream"): Logs Volume bars were never sized (5s wide) or stacked.
+        const volume = isLogsVolume && type === "stream";
+        const barWidth = volume ? volumeBarWidth(data) : 0;
 
-        const chartSeries = setChartTypeSeries(type, barWidth);
+        const chartSeries = setChartTypeSeries(chartType, barWidth, volume);
 
-        const startDate = new Date(start).getTime() * 1000;
-
-        const stopDate = new Date(stop).getTime() * 1000;
+        // the query's range (a preset label resolved to now), not the stored start/stop
+        const [startMs, stopMs] = chartRangeMs(actualQuery);
+        const startDate = startMs * 1000;
+        const stopDate = stopMs * 1000;
 
         const { timeformat, min, max } = formatDateRange(
             data,
@@ -167,6 +176,17 @@ export default function QrynChart(props: QrynChartProps) {
         const data = isSpliced ? chartData : allData;
         event.preventDefault();
 
+        // brushing the Logs Volume histogram zooms the logs to that time
+        // range, like Kibana: set the panel's own range (fixed, not "Last 5
+        // minutes") and run the query, which reloads both the rows and the chart.
+        if (isLogsVolume && type === "stream") {
+            const from = Math.floor(Number(ranges?.xaxis?.from));
+            const to = Math.ceil(Number(ranges?.xaxis?.to));
+            if (!(to > from)) return;
+            zoomTo(panel, id, from, to);
+            return;
+        }
+
         let newData = [];
         const labels_selected =
             JSON.parse(localStorage.getItem("labelsSelected") || "null") || [];
@@ -174,7 +194,7 @@ export default function QrynChart(props: QrynChartProps) {
         if (labels_selected?.length > 0) {
             let barWidth = 0;
             if (isLogsVolume && type === "stream") {
-                barWidth = getBarWidth(getTimeSpan(data), tWidth);
+                barWidth = volumeBarWidth(data);
             }
 
             const { lines, bars, points } = getSeriesFromChartType(
@@ -323,9 +343,10 @@ export default function QrynChart(props: QrynChartProps) {
                 }
             });
 
-            const startDate = new Date(start).getTime() * 1000;
-
-            const stopDate = new Date(stop).getTime() * 1000;
+            // the query's range (a preset label resolved to now), not the stored start/stop
+            const [startMs, stopMs] = chartRangeMs(actualQuery);
+            const startDate = startMs * 1000;
+            const stopDate = stopMs * 1000;
 
             const { timeformat, min, max } = formatDateRange(
                 dataSelected,
@@ -334,7 +355,7 @@ export default function QrynChart(props: QrynChartProps) {
             );
             let barWidth = 0;
             if (isLogsVolume && type === "stream") {
-                barWidth = getBarWidth(getTimeSpan(dataSelected), tWidth);
+                barWidth = volumeBarWidth(dataSelected);
             }
 
             let plot = $q.plot(
@@ -354,7 +375,7 @@ export default function QrynChart(props: QrynChartProps) {
             const data = isSpliced ? chartData : allData;
             let barWidth = 0;
             if (isLogsVolume && type === "stream") {
-                barWidth = getBarWidth(getTimeSpan(data), tWidth);
+                barWidth = volumeBarWidth(data);
             }
 
             const { lines, bars, points } = getSeriesFromChartType(
@@ -372,9 +393,10 @@ export default function QrynChart(props: QrynChartProps) {
                     shadowSize: 0,
                 };
             });
-            const startDate = new Date(start).getTime() * 1000;
-
-            const stopDate = new Date(stop).getTime() * 1000;
+            // the query's range (a preset label resolved to now), not the stored start/stop
+            const [startMs, stopMs] = chartRangeMs(actualQuery);
+            const startDate = startMs * 1000;
+            const stopDate = stopMs * 1000;
 
             const { timeformat, min, max } = formatDateRange(
                 newData,
@@ -410,26 +432,33 @@ export default function QrynChart(props: QrynChartProps) {
         localStorage.setItem("labelsSelected", JSON.stringify([]));
     }, []);
 
+    // redraw from the new data. This used the data kept from the first
+    // render, so the chart showed old bars after a new range (zoom out, "Last 7
+    // days") while the hits total was already the new one.
+    const allMatrix = useMatrixData(false, matrixData, isLogsVolume && type === "stream");
     useEffect(() => {
         setChartOptions(chartOptions);
         setElement(chartRef.current);
-        drawChartFromData();
+        const fresh = isSpliced ? matrix : allMatrix;
+        setChartData(matrix);
+        drawChartFromData(fresh);
     }, [matrixData, isSpliced]);
 
-    function drawChartFromData() {
-        const data = isSpliced ? chartData : allData;
+    function drawChartFromData(fresh?: any) {
+        const data = fresh ?? (isSpliced ? chartData : allData);
         const element = $q(chartRef.current);
         let newData = getNewData(data, null);
 
         try {
             let barWidth = 0;
             if (isLogsVolume && type === "stream") {
-                barWidth = getBarWidth(getTimeSpan(newData), tWidth);
+                barWidth = volumeBarWidth(newData);
             }
 
-            const startDate = new Date(start).getTime() * 1000;
-
-            const stopDate = new Date(stop).getTime() * 1000;
+            // the query's range (a preset label resolved to now), not the stored start/stop
+            const [startMs, stopMs] = chartRangeMs(actualQuery);
+            const startDate = startMs * 1000;
+            const stopDate = stopMs * 1000;
 
             const { timeformat, min, max } = formatDateRange(
                 newData,
@@ -484,6 +513,9 @@ export default function QrynChart(props: QrynChartProps) {
             onLabelClick,
             labels,
             isLogsVolume: isLogsVolume && type === "stream",
+            zoomDepth: zoomLevel,
+            onZoomOut: () => zoomOut(),
+            onZoomReset: () => resetZoom(),
         };
         const pointSet = new Set();
         matrixData.forEach((dataPoint: any) => {

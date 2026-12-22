@@ -46,6 +46,8 @@ const DataSourcesRoute = lazy(
 const MainRoute = lazy(() => import("../views/Main"));
 const PluginsRoute = lazy(() => import("../plugins/Plugins"));
 const UserRoles = lazy(() => import("../views/User/UserRoles"));
+// "View single document" page (/?doc=...&dk=...&q=... -> #/doc, see boot.ts)
+const SingleDocRoute = lazy(() => import("./components/DataViews/components/Logs/SingleDoc"));
 errorInterceptor(axios);
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
@@ -67,6 +69,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
                                     element={<PluginsRoute />}
                                 />
                                 <Route path="/users" element={<UserRoles />} />
+                                <Route path="/doc" element={<SingleDocRoute />} />
 
                                 <Route
                                     path="/datasources/*"

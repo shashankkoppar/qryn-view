@@ -207,6 +207,13 @@ export function DateRangePickerMain(props: DateRangePickerProps) {
         onLabelChange(range.label);
     }, [range.label]);
 
+    // follow range changes made outside the picker (histogram zoom): the
+    // button kept showing the old label, e.g. "Last 5 minutes"
+    useEffect(() => {
+        setLocalLabel(label || "");
+        if (!label && startTs && stopTs) setDateRange({ dateStart: new Date(startTs), dateEnd: new Date(stopTs) });
+    }, [label, startTs && new Date(startTs).getTime(), stopTs && new Date(stopTs).getTime()]);
+
     const { dateStart, dateEnd } = dateRange;
 
     const { ref } = useOutsideRef(onPickerOpen);

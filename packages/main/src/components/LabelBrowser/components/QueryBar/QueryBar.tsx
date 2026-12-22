@@ -1,5 +1,5 @@
 /**React */
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 /**npm */
@@ -15,6 +15,9 @@ import setLinksHistory from "@ui/store/actions/setLinksHistory";
 import setIsEmptyView from "@ui/store/actions/setIsEmptyView";
 import { setLeftPanel } from "@ui/store/actions/setLeftPanel";
 import { setRightPanel } from "@ui/store/actions/setRightPanel";
+import store from "@ui/store/store";
+import { findRangeByLabel } from "@ui/main/components/StatusBar/components/daterangepicker/utils";
+import { volumeStep } from "./volumeStep";
 
 /**Services */
 import localService from "@ui/services/localService";
@@ -33,6 +36,11 @@ import QueryTypeBar from "../../../QueryTypeBar";
 import QuerySetting from "../QuerySetting";
 import MobileQueryMenuCont from "./MobileQueryBarCont";
 import QueryBarCont from "./QueryBarCont";
+import QuickFilters from "./QuickFilters";
+import { ALL_STREAMS } from "./filterExpr";
+import { applyFilterRequest, FILTER_EVENT, EXPR_EVENT, RUN_EVENT, type FilterRequest } from "./filterExpr";
+import { buildShortLink, saveShortLink } from "./shortLink";
+import { queryRange } from "@ui/main/components/DataViews/components/Logs/loadMore";
 /**Theme */
 
 import setDataSources from "@ui/views/DataSources/store/setDataSources";
@@ -86,6 +94,9 @@ type QueryBarProps = {
     width: number;
     launchQuery: string;
 };
+
+// query run when a logs panel opens empty
+export const DEFAULT_LOGS_QUERY = ALL_STREAMS;
 
 const QueryBar: React.FC<QueryBarProps> = (props) => {
     const { data, name, width, launchQuery } = props;
@@ -146,7 +157,10 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
     };
 
     useEffect(() => {
-        const { expr } = getLocalQueryItem(dataSourceId, id);
+        // a query in the URL (e.g. a shared link) wins over this browser's saved one
+        const urlExpr = (data.expr || "").trim();
+        const { expr: savedExpr } = getLocalQueryItem(dataSourceId, id);
+        const expr = urlExpr || savedExpr;
         const localDataSource = getLocalDataSources(dataSourceId);
 
         setQueryInput(expr);
@@ -207,15 +221,32 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
     // force single view from small width
 
 
+    // the logs volume chart counts the lines of the whole query (so the
+    // search and filters apply, like Kibana's histogram) per log_level
+    // label (upstream grouped by `level`). Built from the
+    // query being run, not the saved one, which upstream read before saving it.
+    // the panel's current range in ms from the store (`data` can be a render
+    // behind), a relative label ("Last 7 days") resolved to now
+    function currentRange(): { from: number; to: number } {
+        const cur = ((store.getState() as any)[name] || []).find((p: any) => p.id === data.id) || data;
+        const rel = cur.label ? findRangeByLabel(cur.label) : null;
+        const from = new Date(rel ? rel.dateStart : cur.start).getTime();
+        const to = new Date(rel ? rel.dateEnd : cur.stop).getTime();
+        return { from, to };
+    }
+
+    function volumeQueryFor(q: string): { query: string; customStep: any } | null {
+        const expr = (q || "").trim();
+        if (!expr.startsWith("{")) return null;
+        const { from, to } = currentRange();
+        const step = volumeStep(to > from ? to - from : 5 * 60000);
+        return { query: `sum by (log_level) (count_over_time(${expr} [${step}s]))`, customStep: step };
+    }
+
     function setLogsLevel(queryInput: string, isLogsVolume: boolean) {
-        if (isLogsVolume && queryInput !== "") {
-            let pureLabels = queryInput.match(/[^{\}]+(?=})/g);
-            if (Array.isArray(pureLabels) && pureLabels?.length > 0) {
-                let pureLabelsString = `{${pureLabels?.join(",")}}`;
-                let logsVolumeQuery = `sum by(level) (count_over_time(${pureLabelsString}[$__interval]))`;
-                onLogVolumeChange(logsVolumeQuery);
-            }
-        }
+        if (!isLogsVolume) return;
+        const vol = volumeQueryFor(queryInput);
+        if (vol) saveLogsVolumeQuery(vol);
     }
 
     function handleQueryChange(e: any) {
@@ -240,6 +271,83 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
         handleQueryChange(query);
     };
 
+    // a quick filter rewrote the query: show it in the editor and run it
+    const applyQuickFilter = (expr: string) => {
+        onLogChange(expr);
+        setQueryInput(expr);
+        if (expr.trim()) onSubmit(undefined, expr);
+    };
+    const quickFiltersUrl =
+        dataSources.find((f: any) => f.id === dataSourceId)?.url || "";
+
+    // + / - filters from the field sidebar and the document table are
+    // applied to this panel's current query and run. Re-subscribes every
+    // render so it always sees the latest query text.
+    useEffect(() => {
+        const onFilter = (e: Event) => {
+            const r = (e as CustomEvent<FilterRequest>).detail;
+            if (!r || r.id !== id) return;
+            applyQuickFilter(applyFilterRequest(queryInput || "", r));
+        };
+        // Enter in Query Limit: run again with the new limit
+        const onRun = (e: Event) => {
+            if ((e as CustomEvent<{ id: string }>).detail?.id === id) onSubmit();
+        };
+        // a new query from elsewhere in the panel (e.g. "Search without …")
+        const onExpr = (e: Event) => {
+            const d = (e as CustomEvent<{ id: string; expr: string }>).detail;
+            if (d?.id === id && d.expr) applyQuickFilter(d.expr);
+        };
+        window.addEventListener(FILTER_EVENT, onFilter);
+        window.addEventListener(RUN_EVENT, onRun);
+        window.addEventListener(EXPR_EVENT, onExpr);
+        return () => {
+            window.removeEventListener(FILTER_EVENT, onFilter);
+            window.removeEventListener(RUN_EVENT, onRun);
+            window.removeEventListener(EXPR_EVENT, onExpr);
+        };
+    });
+
+    // open with logs, like Kibana: on load a logs panel runs its query once:
+    // the one in the URL (e.g. a shared link), else the saved one, else a default
+    // (latest lines from every cluster, limited by the query limit).
+    const defaultQueryRan = useRef(false);
+    useEffect(() => {
+        if (defaultQueryRan.current || dataSourceType !== "logs") return;
+        // wait until the datasource has its URL (set just after first mount)
+        if (!dataSources?.find((f: any) => f.id === dataSourceId)?.url) return;
+        defaultQueryRan.current = true;
+        const saved = getLocalQueryItem(dataSourceId, id)?.expr || "";
+        const startExpr = (data.expr || "").trim() || saved.trim() || DEFAULT_LOGS_QUERY;
+        // after the mount effects below, which load the query into the editor
+        setTimeout(() => applyDefaultRef.current(startExpr), 0);
+    }, [dataSources, dataSourceId, dataSourceType]);
+    const applyDefaultRef = useRef((_expr: string) => {});
+    applyDefaultRef.current = (expr: string) => applyQuickFilter(expr);
+
+    // switching Logs Volume on runs the query again, so the chart shows up
+    // straight away (upstream waited for the next run)
+    const volumeWas = useRef(isLogsVolume);
+    useEffect(() => {
+        if (volumeWas.current === isLogsVolume) return;
+        volumeWas.current = isLogsVolume;
+        if (isLogsVolume && dataSourceType === "logs" && (queryInput || data.expr || "").trim()) onSubmit();
+    }, [isLogsVolume]);
+
+    // Share: copy a short link to this query with the time range of the last run
+    const shareQuery = async (): Promise<boolean> => {
+        try {
+            const range = queryRange(id, name);
+            if (!range) return false;
+            const expr = queryInput || data.expr || "";
+            const link = buildShortLink(window.location.origin, { expr, ...range, limit: Number(limit), direction, context: data.context });
+            await navigator.clipboard.writeText(await saveShortLink(link));
+            return true;
+        } catch {
+            return false;
+        }
+    };
+
     const setQueryTimeInterval = (
         query: string,
         width: number,
@@ -261,13 +369,11 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
 
             const screenProportion = Number(
                 (width / window.innerWidth).toFixed(1)
-            );
+            ) || 1; // 0 before the panel is measured (e.g. a background tab) gave [Infinitys] -> 400
 
             const intval = timeProportion / screenProportion;
 
-            const ratiointval = Math.round(
-                intval * Number(window.devicePixelRatio.toFixed(2))
-            );
+            const ratiointval = Math.max(1, Math.round(intval * (Number(window.devicePixelRatio.toFixed(2)) || 1)) || 1);
 
             querySubmit = query.replace(
                 /\[\$__interval\]/,
@@ -290,14 +396,16 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
         saveLogsVolumeQuery({ query, customStep });
     };
 
-    const onSubmit = (e?: any) => {
-        e?.preventDefault();
+    // optional `exprOverride` so QuickFilters can run the query it just wrote
+    const onSubmit = (e?: any, exprOverride?: string) => {
+        e?.preventDefault?.();
+        const q = typeof exprOverride === "string" ? exprOverride : queryInput;
         const ds: any = dataSources.find((f: any) => f.id === dataSourceId);
-        if (onQueryValid(queryInput) && ds) {
+        if (onQueryValid(q) && ds) {
             try {
                 updateHistory(
                     ds.type,
-                    queryInput,
+                    q,
                     queryType,
                     limit,
                     id,
@@ -307,21 +415,21 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
                 );
 
                 if (isLogsVolume && !logsVolumeQuery) {
-                    setLogsLevel(queryInput, isLogsVolume);
+                    setLogsLevel(q, isLogsVolume);
                 }
 
-                decodeQueryAndUpdatePanel(queryInput, true);
+                decodeQueryAndUpdatePanel(q, true);
 
                 updateLinksHistory();
 
-                setLocalQueryData(queryInput, id, dataSourceId);
+                setLocalQueryData(q, id, dataSourceId);
             } catch (e) {
                 console.error(e);
             }
         } else {
             dispatch(setIsEmptyView(true));
 
-            console.log("Please make a log query", queryInput);
+            console.log("Please make a log query", q);
         }
     };
 
@@ -492,16 +600,12 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
         }
 
         // get here if the previous is a matrix type response
-        if (
-            isLogsVolume &&
-            logsVolumeQuery?.query &&
-            logsVolumeQuery?.query !== "" &&
-            !isMatrix
-        ) {
+        const vol = isLogsVolume && !isMatrix ? volumeQueryFor(queryExpr) : null;
+        if (vol) {
             dispatch(
                 getData(
                     dataSourceType,
-                    logsVolumeQuery.query,
+                    vol.query,
                     queryType,
                     limit,
                     name,
@@ -509,7 +613,7 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
                     direction,
                     dataSourceId,
                     currentDataSource.url,
-                    logsVolumeQuery.customStep,
+                    vol.customStep,
                     true // isLogsVolume
                 )
             );
@@ -538,12 +642,10 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
             const timeProportion = timeDiff / 30;
             const screenProportion = Number(
                 (width / window.innerWidth).toFixed(1)
-            );
+            ) || 1; // 0 before the panel is measured (e.g. a background tab) gave [Infinitys] -> 400
             const intval = timeProportion / screenProportion;
 
-            const ratiointval = Math.round(
-                intval * Number(window.devicePixelRatio.toFixed(2))
-            );
+            const ratiointval = Math.max(1, Math.round(intval * (Number(window.devicePixelRatio.toFixed(2)) || 1)) || 1);
             querySubmit = queryExpr.replace(
                 /\[\$__interval\]/,
                 `[${ratiointval}s]`
@@ -777,18 +879,13 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
             );
         }
 
-        // setLogsLevel(queryInput, isLogsVolume);
-        if (
-            isLogsVolume &&
-            logsVolumeQuery?.query &&
-            logsVolumeQuery?.query !== "" &&
-            dataSourceType === "logs" &&
-            !isMatrix
-        ) {
+        // volume query built from this query (see volumeQueryFor)
+        const vol = isLogsVolume && dataSourceType === "logs" && !isMatrix ? volumeQueryFor(expr) : null;
+        if (vol) {
             dispatch(
                 getData(
                     dataSourceType,
-                    logsVolumeQuery.query,
+                    vol.query,
                     queryType,
                     limit,
                     name,
@@ -796,7 +893,7 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
                     direction,
                     dataSourceId,
                     currentDataSource.url,
-                    logsVolumeQuery.customStep,
+                    vol.customStep,
                     true // isLogsVolume
                 )
             );
@@ -960,6 +1057,17 @@ const QueryBar: React.FC<QueryBarProps> = (props) => {
                         handleLogValueChange={onLogChange}
                         handleLogsVolumeChange={onLogVolumeChange}
                     />,
+                )}
+
+                {dataSourceType === "logs" && !isTabletOrMobile && (
+                    <QuickFilters
+                        expr={queryInput || ""}
+                        url={quickFiltersUrl}
+                        panelId={id}
+                        range={currentRange}
+                        onApply={applyQuickFilter}
+                        onShare={shareQuery}
+                    />
                 )}
 
                 {!isSplit &&

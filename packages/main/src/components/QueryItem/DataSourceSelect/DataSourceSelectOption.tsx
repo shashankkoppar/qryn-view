@@ -52,14 +52,17 @@ export const DataSourceSelectOption = (props: any) => {
     const { Option } = components;
 
     const {
-        data: { label, icon },
+        data: { label, icon, unavailable },
     } = props;
 
     return (
         <Option {...props}>
-            <div style={SelectOptionStyle}>
+            <div style={{ ...SelectOptionStyle, opacity: unavailable ? 0.55 : 1 }}>
                 <Icon icon={icon} style={SelectIconStyle} />
                 <span style={{ fontSize: "14px" }}>{label}</span>
+                {unavailable && (
+                    <span style={{ marginLeft: "auto", paddingLeft: 8, fontSize: "11px", color: "#888" }}>soon</span>
+                )}
             </div>
         </Option>
     );
@@ -78,7 +81,7 @@ export const DataSourceSelectSingleValue = (props: any) => {
 };
 
 export const IconSelect = forwardRef((props: any, ref: any) => {
-    const { options, onSelectChange } = props;
+    const { options, onSelectChange, value } = props;
     const mainTheme = useTheme();
 
     return (
@@ -86,6 +89,7 @@ export const IconSelect = forwardRef((props: any, ref: any) => {
             styles={cStyles(mainTheme, 100)}
             placeholder={<Placeholder {...props} />}
             options={options}
+            {...(value !== undefined ? { value } : {})}
             ref={ref}
             components={{
                 Option: DataSourceSelectOption,

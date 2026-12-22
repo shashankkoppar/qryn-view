@@ -1,10 +1,6 @@
-import { useMemo } from "react";
-import { formatDate, getRowColor } from "./helpers";
-import { useLinkedFieldTags } from "./hooks";
 import { IRowProps } from "./types";
-import { LogRowStyled } from "./styled";
-import { LogRow } from "./LogRow";
-import { ValueTagsCont } from "../ValueTags/ValueTagsCont";
+import { KibanaRow } from "./KibanaRow";
+import { getSearch } from "../../../LabelBrowser/components/QueryBar/filterExpr";
 
 /**
  *
@@ -12,52 +8,25 @@ import { ValueTagsCont } from "../ValueTags/ValueTagsCont";
  * @returns Log Line With log line tags options
  */
 
+// rows are rendered Kibana Discover-style (KibanaRow). The expanded
+// document lists labels and JSON fields with + / - filters that run at once.
 export function Row(props: IRowProps) {
-    const {
-        toggleItemActive,
-        index,
-        log,
-        actQuery,
-        isMobile,
-        isSplit,
-        dataSourceData,
-    } = props;
-
+    const { toggleItemActive, index, log, actQuery, columns, onToggleColumn } = props;
     const { tags, timestamp, text, showLabels } = log;
 
-    const linkedFieldTags = useLinkedFieldTags(text, dataSourceData);
-
-    const rowColor = useMemo(() => getRowColor(tags), [tags]);
-    const dateFormated = useMemo(() => formatDate(timestamp), [timestamp]);
-    //  inside here should be the special fields
-
-    const valueTagsProps = {
-        actQuery,
-        tags: { ...tags, ...linkedFieldTags.tags },
-        linkedFieldTags,
-        showLabels,
-        dataSourceData,
-    };
-
-    const logRowProps = {
-        dateFormated,
-        text,
-        isMobile,
-        isSplit,
-        dataSourceData,
-    };
-
     return (
-        <LogRowStyled rowColor={rowColor}>
-            <LogRow
-                onRowClick={() => toggleItemActive(index)}
-                {...logRowProps}
-                isShowTs={actQuery.isShowTs}
-            />
-            <ValueTagsCont
-                onValueTagsClick={() => toggleItemActive(index)}
-                {...valueTagsProps}
-            />
-        </LogRowStyled>
+        <KibanaRow
+            text={text}
+            tags={tags}
+            timestamp={timestamp}
+            open={!!showLabels}
+            isShowTs={actQuery.isShowTs}
+            onToggle={() => toggleItemActive(index)}
+            panelId={actQuery.id}
+            columns={columns || []}
+            search={getSearch(actQuery.expr || "")}
+            anchor={!!log.isAnchor}
+            onToggleColumn={onToggleColumn}
+        />
     );
 }

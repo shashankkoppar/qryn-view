@@ -146,7 +146,13 @@ export function parseMatrixResponse(responseProps: QueryResult) {
                 dispatch(action(newPanel));
             }
         } else {
-            let newPanel = [...prevDV, panelResult];
+            // the Logs Volume result can arrive before the logs. Keep it as
+            // logsVolumeData on an empty logs panel, which the logs response keeps;
+            // stored as a matrix panel it was replaced and the histogram never showed.
+            const first = isLogsVolume
+                ? { id, type: "stream", dsType, data: [], logsVolumeData: idResult, total: 0 }
+                : panelResult;
+            let newPanel = [...prevDV, first];
             dispatch(action(newPanel));
         }
     } catch (e) {

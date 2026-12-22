@@ -19,9 +19,18 @@ export const QueryTitleStyles = (theme: any) => css`
     outline: none;
 `;
 
+// show "Query", "Query 2", ... instead of the internal panel ids (L-A, L-B,
+// R-A, ...). A name the user typed (click to rename) is shown as it is.
+export function queryTitle(idRef: string = ""): string {
+    const m = /^[LR]-([A-Z])$/.exec(idRef);
+    if (!m) return idRef;
+    const n = m[1].charCodeAt(0) - 64;
+    return n === 1 ? "Query" : `Query ${n}`;
+}
+
 export function QueryId(props: any) {
     const [isEditing, setIsEditing] = useState(false);
-    const [idText, setIdText] = useState(props.idRef);
+    const [idText, setIdText] = useState(queryTitle(props.idRef));
 
     const theme = useTheme();
     function onIdTextChange(e: any) {
@@ -61,7 +70,7 @@ export function QueryId(props: any) {
         return (
             <>
                 {" "}
-                <Tooltip title={idText}>
+                <Tooltip title="Click to rename">
                     <p
                         className={cx(QueryTitleStyles(theme))}
                         onClick={() => setIsEditing(true)}

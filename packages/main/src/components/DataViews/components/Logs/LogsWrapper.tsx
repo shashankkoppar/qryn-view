@@ -32,6 +32,8 @@ export function LogsWrapper(props: ILogsProps) {
             isSplit={splitted}
             isMobile={isMobile}
             toggleItemActive={toggleItemActive}
+            columns={(props as any).columns || []}
+            onToggleColumn={(props as any).onToggleColumn}
         />
     ));
 }

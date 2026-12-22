@@ -26,7 +26,7 @@ export function EmptyView(props: any) {
                 fixedSize={true}
                 {...props}
             />
-            <EmptyViewCont loading={loading} />
+            <EmptyViewCont loading={loading} actualQuery={actualQuery} total={total} />
         </ViewStyled>
     );
 }

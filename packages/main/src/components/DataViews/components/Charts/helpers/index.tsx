@@ -129,6 +129,24 @@ export const getBarWidth = (tSpan: TimeSpan, width: number) => {
     return barWidth;
 };
 
+/**
+ * Logs Volume bar width (ms): the step between points, a bit less so the
+ * bars don't touch (like Kibana's histogram).
+ */
+export const volumeBarWidth = (data: any[]): number => {
+    const xs = [...new Set((data || []).flatMap((s: any) => (s?.data || []).map(([t]: any) => Number(t))))].sort((a, b) => a - b);
+    let step = Infinity;
+    for (let i = 1; i < xs.length; i++) step = Math.min(step, xs[i] - xs[i - 1]);
+    return Number.isFinite(step) && step > 0 ? Math.round(step * 0.85) : 5000;
+};
+
+/** sum of all Logs Volume counts (null when there is no data). */
+export const totalHits = (series: any[]): number | null => {
+    let n = 0, any = false;
+    for (const s of series || []) for (const [, v] of s?.values || s?.data || []) { n += Number(v) || 0; any = true; }
+    return any ? n : null;
+};
+
 export function formatDateRange(data: any, start, stop) {
 
 

@@ -4,6 +4,7 @@ import { useSelector, useDispatch } from "react-redux";
 import { setRightPanel } from "@ui/store/actions/setRightPanel";
 import { setLeftPanel } from "@ui/store/actions/setLeftPanel";
 import { Tooltip } from "@mui/material";
+import { requestRun } from "@ui/main/components/LabelBrowser/components/QueryBar/filterExpr";
 
 const InputGroup = styled.div`
     display: flex;
@@ -70,11 +71,15 @@ export default function QueryLimit(props: any) {
         <InputGroup>
        
             <Label>Query Limit</Label>
-            <Tooltip title="max 20000">
+            <Tooltip title="max 20000 · Enter to run">
             <Input
                 type={"number"}
                 value={editedValue}
                 onChange={onLimitChange}
+                // Enter runs the query with the new limit
+                onKeyDown={(e) => {
+                    if (e.key === "Enter") requestRun(id);
+                }}
             />
             </Tooltip>
         </InputGroup>

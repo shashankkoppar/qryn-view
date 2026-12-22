@@ -17,6 +17,13 @@ const StatusBarStyles = (theme: QrynTheme) => css`
     .logo-section {
         padding-top: 4px;
         margin: 0;
+        display: flex;
+        align-items: center;
+        .logo {
+            height: 20px;
+            width: auto;
+            margin-left: 4px;
+        }
         .version {
             color: ${theme.contrast};
             font-size: 10px;
@@ -48,13 +55,15 @@ const MainStatusBar = () => {
     return (
         <div className={cx(StatusBarStyles(theme))}>
             <div className="logo-section">
-                <img
-                    src={Logo}
-                    style={{ height: "20px" }}
-                    alt="Qryn View"
-                    height="20px"
-                    className="logo"
-                />
+                {/* the logo goes home: a fresh search with the default query */}
+                <a href="/" title="Home" style={{ display: "flex" }}>
+                    <img
+                        src={Logo}
+                        alt="Qryn View"
+                        height="20"
+                        className="logo"
+                    />
+                </a>
                 <p className={"version"}>{import.meta.env.VITE_APP_VERSION}</p>
                 <p className="path">
                     <Breadcrumbs />

@@ -2,6 +2,7 @@ import { Dialog, Switch, Tooltip } from "@mui/material";
 import { useDispatch, useSelector } from "react-redux";
 import DOMPurify from "isomorphic-dompurify";
 import { setTheme, setAutoTheme } from "@ui/store/actions";
+import { saveTheme } from "@ui/theme/preference";
 
 import setSettingsDialogOpen from "@ui/store/actions/setSettingsDialogOpen";
 
@@ -164,24 +165,22 @@ export default function SettingsDialog({ open }: any) {
         setThemeSet(theme);
     }, [theme, setThemeSet]);
 
+    // picking a theme turns automatic detection off (it used to be
+    // disabled while auto was on, and auto was forced back on at every load)
     function handleThemeSwitch() {
         const switchedTheme = themeSet === "light" ? "dark" : "light";
         dispatch(setTheme(switchedTheme));
+        dispatch(setAutoTheme(false));
         setThemeSet(switchedTheme);
-        localStorage.setItem(
-            "theme",
-            JSON.stringify({ theme: switchedTheme, auto: autoThemeLocal })
-        );
+        setLocalAutoTheme(false);
+        saveTheme(switchedTheme, false);
     }
 
     const handleAutoTheme = () => {
         const switchedAutoTheme = !autoThemeLocal;
         dispatch(setAutoTheme(switchedAutoTheme));
         setLocalAutoTheme(switchedAutoTheme);
-        localStorage.setItem(
-            "theme",
-            JSON.stringify({ theme: theme, auto: switchedAutoTheme })
-        );
+        saveTheme(theme, switchedAutoTheme);
     };
 
     function handleClose() {
@@ -227,7 +226,6 @@ export default function SettingsDialog({ open }: any) {
                                 size={"small"}
                                 checked={themeSet === "dark"}
                                 onChange={handleThemeSwitch}
-                                disabled={autoThemeLocal}
                                 inputProps={{ "aria-label": "controlled" }}
                             />
 

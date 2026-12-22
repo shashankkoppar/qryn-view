@@ -62,5 +62,6 @@ export const RowTimestamp = styled.span`
 export const RowsCont = styled.div`
     overflow: hidden;
     overflow-y: auto;
+    overflow-x: auto; /* many picked columns scroll sideways */
     height: calc(100% - 20px);
 `;

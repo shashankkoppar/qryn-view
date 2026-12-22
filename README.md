@@ -1,168 +1,115 @@
-<a href="https://qryn.cloud" target="_blank"><img src='https://user-images.githubusercontent.com/1423657/218816262-e0e8d7ad-44d0-4a7d-9497-0d383ed78b83.png' width=250></a>
+# qryn-view: a Kibana-style log explorer for qryn / Loki
 
-[![Node.js CI](https://github.com/metrico/cloki-view/actions/workflows/ci-release.yml/badge.svg)](https://github.com/metrico/cloki-view/actions/workflows/ci-release.yml)
-[![CodeQL](https://github.com/metrico/cloki-view/actions/workflows/codeql-scanner.yml/badge.svg)](https://github.com/metrico/cloki-view/actions/workflows/codeql-scanner.yml)
+A fork of [metrico/qryn-view](https://github.com/metrico/qryn-view) (v3.6.4)
+reworked into a **Kibana Discover-like UI for logs**. It's meant for teams
+moving from the ELK stack to [qryn / gigapipe](https://github.com/metrico/gigapipe)
+(or another Loki-compatible API) who want the log search they're used to.
 
+![Discover view](docs/screenshots/discover.png)
 
-# :eye: qryn view
+## Features
 
-*qryn-view* is a smart and minimal LogQl, Metrics, Traces and Flux API data explorer developed in React/JS and designed for [qryn](https://qryn.dev)
+- **Discover-style log list**: time, level badge, container and message on
+  one line, with the line's labels and JSON fields underneath (like `_source`).
+  The page scrolls like Kibana, and more lines load as you scroll down.
+- **Histogram ("Logs Volume")** of the whole query, split by level, with the
+  hit count. Drag across it to zoom in, then zoom out or reset.
+- **Search bar and filters**: free-text search, quick-filter pills for common
+  labels (cluster, namespace, container, level; you can change them), and
+  **+ Add filter** for any label or JSON field (is, is not, exists, does not
+  exist). Each filter pill can be disabled, inverted, edited or removed.
+- **Field sidebar**: every label and JSON field in the results, with its top 5
+  values over the whole time range. Click + / − to filter, or add the field as
+  a column.
+- **Expanded document**: a table and the JSON of each line, with filter
+  buttons on every field. You can filter on text you select in the message.
+- **View surrounding logs**, **View single document** (a shareable page with
+  one line) and **View trace** (links a `trace_id` to Jaeger, Tempo, etc.).
+- **Share** (short `/goto/<id>` links), **Saved searches**, **Inspect** (the
+  LogQL, time range, request timings and a `curl` command), auto-refresh, a
+  UTC / local time switch, keyboard shortcuts (`j` / `k`, `Enter`, `?`) and
+  light and dark themes.
 
-![qryn-view-demo](https://user-images.githubusercontent.com/1423657/200136242-f4133229-ee7c-45e0-8228-8734cf56140a.gif)
+| Expanded document | Field top values |
+|---|---|
+| ![Document](docs/screenshots/document.png) | ![Field values](docs/screenshots/field-values.png) |
 
-<!--
-<img src="https://user-images.githubusercontent.com/1423657/152640509-82d7704a-4e9a-4a2b-9b7e-1819984c7581.png"/><img src="https://user-images.githubusercontent.com/1423657/155608224-8654694b-b999-4781-994a-5a87e39dfddf.png" /><img src="https://user-images.githubusercontent.com/1423657/182931606-4bffa314-1aef-4712-8229-716e43e4efc3.png" />
--->
+| Quick filters | Dark theme |
+|---|---|
+| ![Quick filters](docs/screenshots/quick-filter.png) | ![Dark](docs/screenshots/dark.png) |
 
-### Features
+This fork is logs-only: the Metrics, Traces and Flux data sources from
+upstream are hidden.
 
-**Data Sources Settings**
-- URL, Headers
-- Basic Auth
-- Quick Setting (clone one setting for all datasources)
-- Use for all (use current setting for all datasources)
-  
-**Browsers:** 
-- Logs
-- Metrics
-- Traces
-- Flux (experimental)
+## Try it
 
-**Display:**  
-- Logs & Charts
-- Traces View
-- Table view
-- Link Logs with Traces
-- Split data views
-- Multi query execution
-- Timerange Selector
-- Query History
-- Mobile View
-- 100% Client-Side
+The example stack runs ClickHouse, gigapipe, a generator of made-up logs and
+this UI:
 
-------------
-### Usage
-
-
-
-**Local development:** 
-
-Clone Repo 
-
-```bash 
-git clone https://github.com/metrico/qryn-view
+```sh
+cd examples
+docker compose up -d --build
+open http://localhost:8080
 ```
 
-Install packages
-```bash 
-pnpm install 
+## Run it
+
+One image serves the UI with nginx, forwards the Loki API to your qryn, and
+runs the small service behind Share and Saved searches:
+
+```sh
+docker build -t qryn-view .
+docker run -p 8080:8080 \
+  -e QRYN_UPSTREAM=http://qryn:3100 \
+  -v qryn-view-links:/data/links \
+  qryn-view
 ```
----
 
-**Local Build:**
+| Env var | Default | |
+|---|---|---|
+| `QRYN_UPSTREAM` | `http://qryn:3100` | The Loki-compatible API (qryn / gigapipe). |
+| `BASE_LABEL` | `cluster` | A label every stream has. The default query is `{<BASE_LABEL>=~".+"}`. |
+| `QUICK_FILTERS` | `cluster:Cluster,namespace:Namespace,container:Container,log_level:Level` | The quick-filter pills, as `label:Title` pairs. |
+| `TRACE_URL` | *(off)* | Shows **View trace** on lines that have a trace id, e.g. `https://jaeger.example.com/trace/{traceId}`. Stream labels can be used too, e.g. `{cluster}`. |
+| `LINKS_UPSTREAM` | `http://127.0.0.1:8090` | The links service, which runs in the same container by default. |
+| `LINKS_DIR` | `/data/links` | Where short links and saved searches are kept. Mount a volume here so they survive restarts. |
 
-Build local clone
-```bash
-pnpm run build 
+There's no login. Put it behind your own auth proxy (oauth2-proxy, for
+example). If the proxy sends `X-Forwarded-Email`, saved searches show who
+saved them.
+
+### What your logs should look like
+
+The defaults suit Kubernetes logs shipped by Fluent Bit, Promtail, Vector and
+similar:
+
+- labels like `cluster`, `namespace`, `container`, `pod` and `log_level`
+  (change `BASE_LABEL` / `QUICK_FILTERS` for others). **View surrounding
+  logs** uses `cluster`, `namespace` and `container`.
+- JSON log lines are parsed (`| json`), and their fields are shown, filterable
+  and listed in the sidebar. The message is taken from `message`, `msg`, `log`
+  or `error`.
+- The level comes from the `log_level` / `level` label or the JSON
+  `level` / `severity` field. The histogram is split by the `log_level` label.
+
+## Develop
+
+```sh
+pnpm install
+pnpm run dev    # https://localhost:5173; set VITE_API_URL in packages/main/.env to your qryn
+cd packages/main && npx vitest run src/appConfig.test.ts   # the image build runs every test listed in the Dockerfile
+cd links && go test ./...
 ```
-Install Serve (npm serve)
-```bash
-sudo npm i -g serve
 
-serve -s ./packages/main/dist
-```
----
+`docker build .` runs the unit tests and the type-check before building.
 
-**Releases**
- 
- check our [Qryn View Releases](https://github.com/metrico/qryn-view/releases)
+## Credits and license
 
+Based on [qryn-view](https://github.com/metrico/qryn-view) by
+[metrico / QXIP](https://github.com/metrico), licensed under the
+[AGPL-3.0](LICENSE). This fork is AGPL-3.0 as well. Its changes are in this
+repository's git history, on top of upstream v3.6.4 (`f44f6e9`). The original
+README is in [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md).
 
----
-
-
-
-
-_Use the [public client](https://view.cloki.org) _(no data goes through the server)_ or [build](BUILD.md) and run your own instance_
-
-#### Environment Variables:
-
-- ``host`` default: `` 0.0.0.0``
-
-- ``port`` default: ``5173``
-
-
-##### Example 
-```bash
-~/$  pnpm dev -- --host localhost --port 8080
-```
-------------
-
-##### Available Routes
-
-- qryn-view works under a hash router to make it flexible for static deployments and simpler to run over a single route.
-
-Current available routes: 
-
-`/#/datasources` : Datasources settings
-
-
-`/#/search` : Main search view
-
-
-`/#/users` : users reserved route
-
-
-`/#/plugins` : custom plugins 
-
-------------
-
-##### URL Parameters
-
-
-_qryn-view can be controlled globally through URL parameters__
-
-
-
-| param | description | default |
-|-------|-------------|---------|
-| `start`   | _timestamp Ns_  | now |
-| `stop`     | _timestamp Ns_  | |
-| `isEmbed` | _embed mode_   | false |
-| `theme` | _application theme_ | dark |
-| `left` | _left panel queries details_ | |
-| `right` | _right panel queries details_ | |
-
-
-------------
-
-#### Query Data (logql, metrics, traces, flux) inside left or right panel
-_JSON stringifyed and URL encoded_
-
-- *id*: - query ID
-- *idRef* - Title for a query
-- *expr* - query expression (neeeds to be URL encoded)
-- *limit* - query limit
-- *dataSourceType* - 'logs', 'metrics', 'traces', 'flux'.
-- *dataSourceURL* - the datasource API URL.
-- *dataSourceId* - Data Source Id inside Data Sources Setting
-
-------------
-
-### Local Proxy for headeless qryn-view (for experimentation purposes only): 
-
-Add to you .env file: 
-
-`VITE_API_BASE_URL= { your local qryn api }`
-should we with same protocol as your qryn-view instance 
-
-### About qryn
-
-Consult the [qryn Wiki](https://github.com/metrico/qryn/wiki/LogQL-Supported-Queries) for a detailed list of the project and its supported features, [changelog](https://github.com/metrico/qryn/wiki/Changelog) and [API functionality](https://github.com/metrico/qryn/wiki/HTTP-API)
-
-### Acknowledgements
-- (C) 2022 QXIP BV see LICENSE for details
-
-[^1]: qryn is not affiliated or endorsed by Grafana Labs or ClickHouse Inc. All rights belong to their respective owners.
-[^2]: qryn-view is part of the qryn project, licensed under the AGPLv3 LICENSE by QXIP BV
-
+Kibana is a trademark of Elasticsearch B.V. This project isn't affiliated
+with Elastic or with metrico.

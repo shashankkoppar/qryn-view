@@ -1,0 +1,55 @@
+# Try Qryn View locally with demo logs:
+#
+#   cd examples && docker compose up -d --build
+#   open http://localhost:8080
+#
+# ClickHouse stores the logs, gigapipe (qryn) serves the Loki API, loggen
+# pushes made-up logs from a few fake Kubernetes services, and qryn-view is
+# this repo's UI.
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.8
+    environment:
+      CLICKHOUSE_USER: qryn
+      CLICKHOUSE_PASSWORD: demo
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--user", "qryn", "--password", "demo", "-q", "SELECT 1"]
+      interval: 5s
+      retries: 20
+
+  gigapipe:
+    image: ghcr.io/metrico/gigapipe:v5.6.3
+    environment:
+      CLICKHOUSE_SERVER: clickhouse
+      CLICKHOUSE_AUTH: qryn:demo
+      CLICKHOUSE_DB: qryn
+    depends_on:
+      clickhouse: { condition: service_healthy }
+    restart: unless-stopped
+
+  loggen:
+    image: python:3.13-alpine
+    command: ["python", "-u", "/loggen.py"]
+    environment:
+      LOKI_URL: http://gigapipe:3100
+    volumes:
+      - ./loggen/loggen.py:/loggen.py:ro
+    depends_on: [gigapipe]
+    restart: unless-stopped
+
+  qryn-view:
+    build: ..
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      QRYN_UPSTREAM: http://gigapipe:3100
+      # "View trace" on lines with a trace_id (no tracing backend in this demo)
+      TRACE_URL: http://localhost:16686/trace/{traceId}
+    volumes:
+      - links:/data/links
+    depends_on: [gigapipe]
+
+volumes:
+  links:

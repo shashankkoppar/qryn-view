@@ -77,8 +77,10 @@ export const CHART_BAR_SERIES = (barWidth = 0, isLogsVolume = false) => ({
         show: true,
         barWidth: barWidth !== 0 ? barWidth : 5000,
         shadowSize: 0,
+        // solid Kibana-style histogram bars; a count is for the step ending at the point
+        ...(isLogsVolume ? { fill: 1, lineWidth: 0, align: "right" } : {}),
     },
-    points: { show: true, radius: 0.25, shadowSize: 0 },
+    points: { show: !isLogsVolume, radius: 0.25, shadowSize: 0 },
 });
 
 export const CHART_LINE_SERIES = (isLogsVolume = false) => ({

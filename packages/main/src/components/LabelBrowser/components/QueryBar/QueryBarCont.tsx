@@ -1,10 +1,8 @@
 import React from "react";
 import { useSelector } from "react-redux";
 import { QueryBarContainer } from "../styled";
-import ShowLabelsButton from "../Buttons/ShowLabelsButton";
 import QueryEditor from "@ui/plugins/queryeditor";
 import HistoryButton from "../Buttons/HistoryButton";
-import ShowLogsRateButton from "../Buttons/ShowLogsRateButton";
 import ShowLogsButton from "../Buttons/ShowLogsButton";
 
 type QueryBarContProps = {
@@ -56,9 +54,8 @@ const QueryBarCont: React.FC<QueryBarContProps> = (props) => {
 
     return (
         <QueryBarContainer>
-            {!isTabletOrMobile && !isSplit && !isBuilder && dType("logs") && (
-                <ShowLabelsButton {...props} />
-            )}
+            {/* no label browser for logs: its picks pile up and "clear" leaves an
+                empty {} query. The quick-filter pills under the query do this instead. */}
 
             {(dataSourceType !== "logs" || !isBuilder) &&
                 dataSourceType !== "metrics" && (
@@ -79,13 +76,7 @@ const QueryBarCont: React.FC<QueryBarContProps> = (props) => {
                             queryLength={queryHistory.length}
                             handleHistoryClick={handleHistoryClick}
                         />
-                        {dataSourceType === "logs" && !isBuilder && (
-                            <ShowLogsRateButton
-                                disabled={!queryValid}
-                                onClick={onSubmitRate}
-                                isMobile={false}
-                            />
-                        )}
+                        {/* no "Show Logs Rate" (the Logs Volume histogram shows the rate) */}
                         <ShowLogsButton
                             disabled={!queryValid}
                             onClick={onSubmit}

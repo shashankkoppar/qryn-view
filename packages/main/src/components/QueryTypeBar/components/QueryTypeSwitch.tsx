@@ -49,6 +49,7 @@ const QuerySwitchBtn: any = styled.div<{ theme: QrynTheme; selected: boolean }>`
     padding: 0px 12px;
     font-size: 12px;
     line-height: 20px;
+    white-space: nowrap; /* keep "Newest first" on one line */
 `;
 const getBtnPos = (key: any, arr: any) => {
     const arrLen = arr.length;

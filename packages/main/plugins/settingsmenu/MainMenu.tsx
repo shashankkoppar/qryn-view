@@ -16,6 +16,10 @@ import PersonOutlineOutlinedIcon from "@mui/icons-material/PersonOutlineOutlined
 import StorageIcon from "@mui/icons-material/Storage";
 import CopyButton from "./CopyButton/CopyButton";
 import MenuIcon from "@mui/icons-material/Menu";
+import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
+import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
+import { setTheme, setAutoTheme } from "@ui/store/actions";
+import { saveTheme } from "@ui/theme/preference";
 import { MenuStyles } from "./styled";
 import setSettingsDialogOpen from "@ui/store/actions/setSettingsDialogOpen";
 import Fade from "@mui/material/Fade";
@@ -44,6 +48,14 @@ export default function MainMenu() {
     const currentUserRole = useSelector((store: any) => store.currentUser.role);
     const dispatch: any = useDispatch();
     const theme = useTheme();
+    // one-click light/dark switch next to the menu, remembered per browser
+    const themeName = useSelector((store: any) => store.theme);
+    const toggleTheme = () => {
+        const next = themeName === "dark" ? "light" : "dark";
+        dispatch(setTheme(next));
+        dispatch(setAutoTheme(false));
+        saveTheme(next, false);
+    };
     const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
     const open = useMemo(() => Boolean(anchorEl), [anchorEl]);
     const [userType, setUserType] = useState(currentUserRole || "superAdmin");
@@ -82,6 +94,19 @@ export default function MainMenu() {
                     textAlign: "center",
                 }}
             >
+                <Tooltip title={themeName === "dark" ? "Switch to light mode" : "Switch to dark mode"}>
+                    <button
+                        onClick={toggleTheme}
+                        style={{ ...ButtonMenuStyles(theme), marginRight: 6 }}
+                        aria-label={themeName === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                    >
+                        {themeName === "dark" ? (
+                            <LightModeOutlinedIcon style={{ width: "15px", height: "15px" }} />
+                        ) : (
+                            <DarkModeOutlinedIcon style={{ width: "15px", height: "15px" }} />
+                        )}
+                    </button>
+                </Tooltip>
                 <Tooltip title="Settings">
                     <button
                         onClick={handleClick}

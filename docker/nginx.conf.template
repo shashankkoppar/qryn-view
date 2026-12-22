@@ -1,0 +1,55 @@
+# Static Qryn View UI; everything that isn't a file goes to qryn (its API).
+server {
+    listen 8080;
+    server_name _;
+    root /usr/share/nginx/html;
+    client_max_body_size 1m;
+
+    location = /healthz { access_log off; return 200 "ok\n"; }
+
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location = / {
+        add_header Cache-Control "no-cache";
+        try_files /index.html =404;
+    }
+
+    # per-deployment UI settings (window.QRYN_VIEW_CONFIG), read by index.html
+    # before the app (see packages/main/src/appConfig.ts).
+    location = /config.js {
+        default_type application/javascript;
+        add_header Cache-Control "no-cache";
+        return 200 'window.QRYN_VIEW_CONFIG = { traceUrl: "${TRACE_URL}", baseLabel: "${BASE_LABEL}", quickFilters: "${QUICK_FILTERS}" };\n';
+    }
+
+    # short links: POST /goto saves one, /goto/<id> redirects (links/main.go)
+    location /goto {
+        proxy_pass ${LINKS_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_read_timeout 10s;
+    }
+
+    # saved searches (links/searches.go); an auth proxy's X-Forwarded-Email is passed on
+    location /searches {
+        proxy_pass ${LINKS_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_read_timeout 10s;
+    }
+
+    location / {
+        try_files $uri @qryn;
+    }
+
+    location @qryn {
+        proxy_pass ${QRYN_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $proxy_host;
+        proxy_read_timeout 120s;
+        proxy_buffering off;
+    }
+}

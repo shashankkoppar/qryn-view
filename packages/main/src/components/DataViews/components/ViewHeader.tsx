@@ -8,7 +8,10 @@ import InfoIcon from "@mui/icons-material/Info";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import { InfoDialog } from "./InfoDialog";
+import { InspectFlyout } from "./Inspect";
+import { setTz, useTz } from "./Logs/timeFormat";
 import useTheme from "@ui/theme/useTheme"
+import { queryTitle } from "@ui/main/components/QueryItem/QueryId";
 
 export function ViewHeader(props: any) {
     const { fixedSize } = props || { fixedSize: false };
@@ -17,6 +20,7 @@ export function ViewHeader(props: any) {
     const [viewOpen, setViewOpen] = useState(true);
 
     const theme = useTheme();
+    const tz = useTz();
 
     const { actualQuery, dataView, type, total, setMinimize, setMaxHeight } =
         props;
@@ -93,14 +97,17 @@ export function ViewHeader(props: any) {
                         <span>
                             <span className="exp">{headerType}</span>
                         </span>
-                        <Tooltip title={actualQuery?.expr || ""}>
-                            <span>
-                                {" "}
-                                <span className="exp">
-                                    {actualQuery?.idRef}
+                        {/* no internal panel id (L-A) here; a renamed query keeps its name */}
+                        {queryTitle(actualQuery?.idRef) !== "Query" && (
+                            <Tooltip title={actualQuery?.expr || ""}>
+                                <span>
+                                    {" "}
+                                    <span className="exp">
+                                        {queryTitle(actualQuery?.idRef)}
+                                    </span>
                                 </span>
-                            </span>
-                        </Tooltip>
+                            </Tooltip>
+                        )}
                         {!isTabletOrMobile && (
                             <>
                                 <span>
@@ -115,7 +122,8 @@ export function ViewHeader(props: any) {
                             </>
                         )}
 
-                        {dataView?.labels?.length > 0 && !isTabletOrMobile && (
+                        {/* no labels strip on logs (the sidebar lists the fields) */}
+                        {dataView?.labels?.length > 0 && !isTabletOrMobile && headerType !== "Logs" && (
                             <span>
                                 <HeadLabelsCont title={labelsLegend}>
                                     labels:
@@ -128,11 +136,25 @@ export function ViewHeader(props: any) {
                     <div className="header-actions">
                         {!fixedSize && (
                             <>
-                                <InfoIcon
-                                    className="header-icon"
-                                    style={{ fontSize: "12px" }}
-                                    onClick={handleInfoOpen}
-                                />
+                                {headerType === "Logs" && (
+                                    <button className="qv-tz" aria-label="Time zone" onClick={() => setTz(tz === "utc" ? "local" : "utc")}
+                                        title={`Timestamps in ${tz === "utc" ? "UTC" : "local time"} (click to switch). Press ? for keyboard shortcuts.`}
+                                        style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: 12, color: theme.contrast, marginRight: 8 }}>
+                                        🕒 {tz === "utc" ? "UTC" : "Local time"}
+                                    </button>
+                                )}
+                                {headerType === "Logs" ? (
+                                    <button className="qv-inspect" onClick={handleInfoOpen} title="Query, time range, request durations and sizes"
+                                        style={{ border: 0, background: "transparent", cursor: "pointer", fontSize: 12, fontWeight: 600, color: theme.primaryLight, marginRight: 6 }}>
+                                        Inspect
+                                    </button>
+                                ) : (
+                                    <InfoIcon
+                                        className="header-icon"
+                                        style={{ fontSize: "12px" }}
+                                        onClick={handleInfoOpen}
+                                    />
+                                )}
 
                                 <ViewOpenButton
                                     isOpen={viewOpen}
@@ -141,7 +163,10 @@ export function ViewHeader(props: any) {
                             </>
                         )}
                     </div>
-                    {open && (
+                    {open && headerType === "Logs" && (
+                        <InspectFlyout expr={expr} limit={Number(limit) || 0} total={Number(total) || 0} onClose={() => setOpen(false)} />
+                    )}
+                    {open && headerType !== "Logs" && (
                         <InfoDialog
                             labels={dataView.labels || []}
                             limit={limit}

@@ -93,7 +93,9 @@ export function DesktopView({
 
     const panelsRenderer = (leftOpen: boolean, rightOpen: boolean) => {
         return (
-            <div className="panels-container" ref={refTotal}>
+            /* one logs panel scrolls as a page, like Kibana: query bar and
+               histogram scroll away, the rows use the whole window (styled.tsx) */
+            <div className="panels-container" ref={refTotal} data-qv-scroll={!rightOpen ? "" : undefined}>
                 {leftOpen === true && <Panel name="left" />}
                 {rightOpen === true && <Panel name="right" />}
             </div>
