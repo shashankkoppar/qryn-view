@@ -21,16 +21,16 @@
   "license": "ISC",
   "devDependencies": {
     "@types/node": "^24.12.2",
-    "@types/react": "^19.2.14",
-    "@types/react-dom": "19.2.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "19.3.0",
     "jsdom": "26.0.0",
-    "turbo": "^2.9.14",
+    "turbo": "^2.11.17",
     "typescript": "^5.9.3"
   },
   "dependencies": {
     "jsdom": "26.0.0",
-    "react": "^19.2.5",
-    "react-dom": "^19.2.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "ts-node": "^10.9.2"
   }
 }
